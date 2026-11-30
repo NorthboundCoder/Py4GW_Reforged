@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import wraps
-from typing import Any, Callable, Hashable, ParamSpec, TypeVar
+from typing import Any, Callable, Hashable, ParamSpec, TypeVar, cast
 
 P = ParamSpec("P")
 T = TypeVar("T")
@@ -49,12 +49,18 @@ class FrameCache:
             function_name=str(function_name),
             key=self._normalize_key(key),
         )
-        if cache_key not in self._values:
-            self._values[cache_key] = factory()
-        return self._values[cache_key]
+        # Keep this lookup in its original frame even if another callback resets
+        # the cache while the factory releases the GIL or invokes nested work.
+        values = self._values
+        try:
+            return cast(T, values[cache_key])
+        except KeyError:
+            pass
+        value = factory()
+        return cast(T, values.setdefault(cache_key, value))
 
     def reset_cache(self) -> None:
-        self._values.clear()
+        self._values = {}
 
     def clear(self) -> None:
         self.reset_cache()
@@ -63,39 +69,30 @@ class FrameCache:
         return list(self._values.items())
 
     @staticmethod
-    def _normalize_key(key: Any) -> Hashable:
+    def _normalize_key(key: object) -> Hashable:
         if key is None:
             return None
 
         # Fast path: most cache keys are already hashable (int, str, tuple, etc.)
         try:
             hash(key)
-            return key
+            return cast(Hashable, key)
         except TypeError:
             pass
 
         if isinstance(key, list):
-            return tuple(
-                part if _is_hashable(part) else FrameCache._normalize_key(part)
-                for part in key
-            )
+            return tuple(FrameCache._normalize_key(part) for part in cast(list[object], key))
         if isinstance(key, tuple):
-            return tuple(
-                part if _is_hashable(part) else FrameCache._normalize_key(part)
-                for part in key
-            )
+            return tuple(FrameCache._normalize_key(part) for part in cast(tuple[object, ...], key))
         if isinstance(key, set):
-            return frozenset(
-                part if _is_hashable(part) else FrameCache._normalize_key(part)
-                for part in key
-            )
+            return frozenset(FrameCache._normalize_key(part) for part in cast(set[object], key))
         if isinstance(key, dict):
             return tuple(
                 (
-                    name if _is_hashable(name) else FrameCache._normalize_key(name),
-                    value if _is_hashable(value) else FrameCache._normalize_key(value),
+                    FrameCache._normalize_key(name),
+                    FrameCache._normalize_key(value),
                 )
-                for name, value in key.items()
+                for name, value in cast(dict[object, object], key).items()
             )
         return id(key)
 
@@ -119,14 +116,6 @@ class FrameCache:
 
         PyCallback.PyCallback.RemoveByName(self._callback_name)
         self._callback_registered = False
-
-
-def _is_hashable(value: Any) -> bool:
-    try:
-        hash(value)
-        return True
-    except TypeError:
-        return False
 
 
 FRAME_CACHE = FrameCache()

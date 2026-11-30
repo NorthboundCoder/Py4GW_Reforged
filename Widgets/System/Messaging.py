@@ -775,6 +775,7 @@ _HERO_AI_SUSPENDING_COMMANDS = {
     SharedCommandType.TakeDialogWithTarget,
     SharedCommandType.SendDialogToTarget,
     SharedCommandType.SendDialog,
+    SharedCommandType.SendManualDialog,
     SharedCommandType.GetBlessing,
     SharedCommandType.MerchantItems,
     SharedCommandType.MerchantMaterials,
@@ -1238,6 +1239,33 @@ def SendDialog(index: int, message: SharedMessageStruct):
         yield from Routines.Yield.wait(100)
         yield from Routines.Yield.Player.SendAutomaticDialog(int(message.Params[0]))
         ConsoleLog(MODULE_NAME, "SendDialog message processed and finished.", Console.MessageType.Info, False)
+    finally:
+        RestoreHeroAISnapshot(message.ReceiverEmail)
+        GLOBAL_CACHE.ShMem.MarkMessageAsFinished(message.ReceiverEmail, index)
+# endregion
+
+# region SendManualDialog
+def SendManualDialog(index: int, message: SharedMessageStruct):
+    """Send a raw dialog wparam id to whatever dialog window is already open
+    locally -- the follow-up half of a quest-dialog chain (e.g. a reward or
+    a chained NPC prompt) where the account is still targeting the NPC from
+    a prior step and no re-targeting or movement is needed."""
+    ConsoleLog(MODULE_NAME, f"Processing SendManualDialog message: {message}", Console.MessageType.Info, False)
+    GLOBAL_CACHE.ShMem.MarkMessageAsRunning(message.ReceiverEmail, index)
+    sender_data = GLOBAL_CACHE.ShMem.GetAccountDataFromEmail(message.SenderEmail)
+    if sender_data is None:
+        GLOBAL_CACHE.ShMem.MarkMessageAsFinished(message.ReceiverEmail, index)
+        return
+
+    dialog = int(message.Params[0])
+
+    SnapshotHeroAIOptions(message.ReceiverEmail)
+    try:
+        DisableHeroAIOptions(message.ReceiverEmail)
+        yield from Routines.Yield.wait(100)
+        Player.SendDialog(dialog)
+        yield from Routines.Yield.wait(100)
+        ConsoleLog(MODULE_NAME, "SendManualDialog message processed and finished.", Console.MessageType.Info, False)
     finally:
         RestoreHeroAISnapshot(message.ReceiverEmail)
         GLOBAL_CACHE.ShMem.MarkMessageAsFinished(message.ReceiverEmail, index)
@@ -3547,6 +3575,8 @@ def ProcessMessages():
             GLOBAL_CACHE.Coroutines.append(SendDialogToTarget(index, message))
         case SharedCommandType.SendDialog:
             GLOBAL_CACHE.Coroutines.append(SendDialog(index, message))
+        case SharedCommandType.SendManualDialog:
+            GLOBAL_CACHE.Coroutines.append(SendManualDialog(index, message))
         case SharedCommandType.GetBlessing:
             pass
         case SharedCommandType.OpenChest:

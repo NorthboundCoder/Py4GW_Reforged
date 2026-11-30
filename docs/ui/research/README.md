@@ -23,6 +23,13 @@ client. The installed client is newer and its code layout differs, so resolve
 engine functions by byte pattern or assertion string, never by a recorded
 address. WASM addresses and symbol names in those records still hold.
 
+`ButtonMethods` geometry was integrated with the current native dialog-host
+rectangle owner on 2026-11-25, replacing the old FrameSetSize/FrameSetPosition
+scans. A local-rectangle getter preserves the other fields during queued
+size-only or position-only changes. The native checkout's
+`docs/button-geometry-fix.md` records build/offline checks and the outstanding
+live rendering validation; the older address tables remain historical evidence.
+
 ## Harnesses and scratch material
 
 - `probes/` contains the live reproducible native UI harnesses.

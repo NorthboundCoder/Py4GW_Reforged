@@ -202,7 +202,7 @@ class ItemCache:
         self.Dye = self._Dye(self)
 
     def _update_cache(self):
-        now = time.time() * 1000
+        now = time.monotonic() * 1000
         for item_id in list(self.name_requested):
             item = self.raw_item_array.get_item_by_id(item_id)
             if item and item.IsItemNameReady():
@@ -259,7 +259,7 @@ class ItemCache:
         return item.IsItemNameReady()
         
     def GetName(self, item_id: int) -> str:
-        now = time.time() * 1500  # current time in ms
+        now = time.monotonic() * 1000
         item = self.raw_item_array.get_item_by_id(item_id)
         if item is None:
             return ""

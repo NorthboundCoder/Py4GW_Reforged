@@ -1012,6 +1012,12 @@ Advantages:
 
 Good reference points in the repo:
 
+- [Totem Axe BT.py](../../../Widgets/Automation/Bots/Farmers/Weapons/Green_Unique/Axe/Totem%20Axe%20BT.py)
+  - additive BT port of the adjacent FSM farmer; the original remains available
+  - one repeating named planner step, with headless HeroAI, multibox party setup,
+    looting, inventory-handler policy, and the controller's wipe recovery
+  - `update()` ticks the controller; `main()` renders its standard UI
+
 - `C:\Users\Apo\Py4GW_python_files\Presearing Dominator.py` (legacy parity reference)
   - long-form planner
   - named sequence restart
@@ -1030,6 +1036,212 @@ Good reference points in the repo:
 - [HeroAI_ParallelTree_Example.py](../../../HeroAI_ParallelTree_Example.py)
   - parallel planner usage
   - movement test flow
+
+## Totem Axe Farmer Port Verification
+
+Status: current; startup and end-of-run failures reported on 2026-11-25;
+latest corrections are offline-verified, not runtime-verified.
+Authority: the adjacent `Totem Axe.py` route and current `BottingTree`,
+`RoutinesBT`, and ApoSource wrapper implementations.
+
+The BT port preserves all 45 ordered waypoints, map transitions, four bridge
+waits, and party-only pixel stacking. It explicitly selects Normal Mode and
+regroups the multibox party at the start of each cycle. Both normal repetition
+and wipe recovery enter through travel to Ventari's Refuge, rather than
+resuming outpost coordinates in an explorable. This intentionally replaces the
+FSM callback's jump-to-loop recovery. No native or shared-memory protocol was
+changed; existing Messaging commands handle stacking and resigning.
+
+The initial port used `BT.CreateParty(multibox_invite=True)`, which adds an
+unconditional `Party.LeaveParty()` after kicking the other accounts. This was
+an unintended behavior change from the FSM farmer's default kick-only setup.
+Three client crash reports (`py4gw-20261125-114402`, `114457`, and `114658`)
+under `D:\Guild Wars\crashes` show the farmer's update callback entering
+`BTParty.LeaveParty`, then `Party.LeaveParty`, with an access violation at
+`Gw.exe` address `0x00565285`. The injection log records the corresponding
+crashes and subsequent injections. The user confirmed that Start kicked the
+other accounts before the crash. The 11:46:58 report predates the corrected
+script's 11:47:38 write time.
+
+The first correction removed `CreateParty` from this farmer and composed the
+existing kick, travel, summon, four-second settle, and invite BT routines,
+matching the FSM setup sequence. No changes were made to the shared party
+helpers or DLL. The failure path is verified by the reports; the reason the
+native leave operation faults internally remains unresolved. This correction
+removes the newly introduced operation, and is not a general repair of the
+native `LeaveParty` API.
+
+The user's `D:\GWBOTS\PyReforged\log25.txt` records a 10-second
+`WaitSharedDispatch` timeout at 12:23:19, then a named-step restart and repeated
+15-second `KickAllAccountsSequential` timeouts. The user observed that the run
+had reached the end of the route without resigning. The 10-second timeout
+matches this script's pixel-stack acknowledgement wait; its resign timeout
+was 30 seconds, and the log contains no `Resign initiated` entry. The first
+correction still placed kicking before travel, so a route failure restarted
+party setup inside The Falls.
+
+The latest correction dispatches pixel-stack messages without waiting for
+acknowledgements, retaining the original farmer's fixed bridge waits. Every
+cycle now travels to Ventari's Refuge and verifies an outpost before any
+kick/summon/invite work. It also enables `Listeners.AutoReturnOnDefeat`, as
+the working Voltaic Spear and dungeon BT scripts do. This listener owns return
+after planned resign: `BT.Resign` suppresses wipe recovery while waiting for
+the destination map, and the planner itself pauses once the party is defeated.
+End-of-route, resign dispatch, and successful-return diagnostics are enabled.
+The log also contains HeroAI `FrameCache` errors; their relationship to the
+dispatch timeout is unresolved, and the shared cache was not changed.
+
+Verification performed: strict Pyright (zero errors/warnings), syntax checking,
+and an offline builder harness comparing the complete waypoint order against
+the FSM source. The harness also checked portal IDs, waits, Normal Mode,
+resign destination, pixel-stack recipient filtering, and single-controller
+frame ownership. Black was unavailable and installation from the configured
+package source failed; only line-length and trailing-whitespace checks ran.
+After the startup correction, strict Pyright passed again. An offline harness
+executed two reset cycles using the actual `BehaviorTree` nodes with game
+actions replaced by test doubles. Both cycles completed the corrected
+kick/travel/summon/wait/invite sequence without `CreateParty` or `LeaveParty`,
+and all 45 route points still matched the FSM source. These checks do not
+establish native action safety or a successful injected-client run.
+After the end-of-run correction, strict Pyright passed again. The offline
+real-node harness verified that a failed outpost travel from The Falls never
+reaches a kick; two successful cycles dispatched four stack commands without
+acknowledgement waits, then reached resign and outpost return before the next
+party reset. The game actions and return listener were test doubles. All 45
+route points and the original fixed settle waits were preserved.
+
+### Outpost-transition crash investigation
+
+Status: observed crash; native lifetime diagnosis inferred, unresolved.
+
+Four clients (`D:\Guild Wars`, `D:\GW`, `D:\GW3`, and `D:\GW4`) wrote
+`py4gw-20261125-124126` crash reports at 12:41:26. Injection logs show the
+corresponding access violations immediately after a map-transition reset.
+GW6 and GW8 logs show resets at 12:41:25 without matching new crash reports;
+this establishes only the reports found, not the number of survivors.
+The four original GW reports agree on the fault address `0x572DD85C`, DLL
+base `0x57260000`, and native call chain. The wrapper JSON classifies the
+later GW crash-handler breakpoint; the original GW text records `c0000005`.
+No minidumps were generated.
+
+The failing DLL RVA is `0x7D85C`, inside a routine starting at `0x7D850`.
+The captured instruction reads `[edi+0x14]`; in each report this is exactly
+the unreadable address. The caller at RVA `0x257630` checks two pointers,
+computes the length of a UTF-16 string, and calls through a jump thunk at
+RVA `0x1596` to the failing string-assignment routine. The captured output
+text is an Infinite Identification Kit name on the leader and Identification
+Kit names on the other three clients. These observations strongly support
+an async item-name decode writing into an invalid destination string.
+
+The available native reference at
+`D:\GWBOTS\Py4GWNative\Py4GW_Reforged_Native` contains a compatible hazard:
+`PyItem::RequestName` in `src/GW/item/item_bindings.cpp` captures a local
+`std::wstring temp_name` by reference for a queued async decode, then can
+return after a one-second timeout. `CallbackCopyWstring` in
+`src/GW/ui/ui_methods.cpp` subsequently calls `output->assign(value)` without
+owning that destination. A late callback after the local string dies is the
+leading explanation, not a proven source-level attribution for the deployed
+build. The DLL CodeView identity is
+`fefe5c7b-fe24-4ecc-9d98-a9d8af83e350`, age 36; the available native PDB is
+`d1dda655-dfc9-4e40-8cfd-4e162e0f1a62`, age 1, so it cannot reliably symbolize
+this DLL. Exact request ownership and the deployed source revision remain
+unresolved.
+
+The native checkout was subsequently fetched and fast-forwarded from
+`ba51f6e` to `origin/main` at
+`82e4746a3d85b1c62f2b6997a61a2575333c4f3e` (2026-11-24). It is now on
+`main`, with no commits ahead or behind. The existing local edit in
+`src/listeners/skip_campaign_prompt_listener.cpp` and untracked build folders
+were preserved. The old untracked native DLL was preserved as
+`Py4GW.dll.before-pull-20261125` before accepting upstream's tracked DLL.
+The Python runtime repository's deployed DLL was not replaced.
+
+Upstream's tracked DLL and the deployed crashing DLL have the same SHA-256:
+`89d84afb148a152d3b8132bde6e1811f17d0150cee290bc4b8986eceaa175b89`.
+The latest source still contains the captured temporary-string reference,
+one-second timeout, and raw-pointer callback assignment described above.
+This supplies a release-matching binary baseline in the updated checkout,
+although the available PDB still does not match and a reproducible build
+provenance link has not been established. No native repair was implemented,
+built, deployed, or injected as part of the checkout update.
+
+A subsequent explicitly requested repair changed the native item binding to
+use a callback-owned encoded-name request, synchronize cache results, and
+remove the detached worker/stack-string destination. The Win32 RelWithDebInfo
+build passed, as did an x86 AddressSanitizer harness exercising delayed,
+synchronous, timed-out, duplicate, and out-of-order callbacks and concurrent
+result reads with mocked game boundaries. The native record is
+`D:\GWBOTS\Py4GWNative\Py4GW_Reforged_Native\docs\item-name-lifetime-fix.md`.
+Its build snapshot is `.artifacts/item-name-fix-20261125/` in that checkout.
+The DLL and PDB identities match (GUID
+`d1dda655-dfc9-4e40-8cfd-4e162e0f1a62`, age 2). The candidate DLL SHA-256 is
+`53cb00b795edf9a1baf6d60eede391103f3c1439d5d52da784921925b39d9a59`.
+The deployed Python-repository DLL remains the release binary. No live
+injection or transition validation has been performed for the candidate.
+
+The faulting thread holds no active Python state. Last-callback metadata
+varies between Travel On Character Load and HeroAI and is not proof that
+either caused the fault. No additional farmer, native, listener, or runtime
+settings changes were made during the initial crash-log investigation. Further live farm
+runs should wait for the native lifetime problem to be resolved against the
+matching build; offline route checks cannot validate that repair.
+
+Once the native issue is resolved, validate the port on the party leader with
+Messaging enabled on every participating account. Check party assembly,
+movement through both bridges, loot pauses, full-party resign and return,
+another complete cycle, shrine revival, and unrecoverable party defeat. Start
+only one version of the farmer at a time. The existing BT movement timeout and
+recovery policy applies; the FSM template's unlimited movement timeout is not
+ported as a separate scheduler policy.
+
+### Candidate run: log26 errors
+
+The user's `D:\GWBOTS\PyReforged\log26.txt` spans startup at 13:36:49 through
+an exception at 13:39:32 on 2026-11-25. The deployed DLL hash matches the
+item-name repair candidate. The log does not cover the final outpost return
+and does not establish that the original crash is resolved.
+
+Two startup messages report failed `FrameSetSize` and `FrameSetPosition`
+resolution in `Py4GWCoreLib/native_src/methods/ButtonMethods.py`. Both direct
+setters check function validity before calling, and native-button creation
+skips unresolved size/position operations. These affect button geometry;
+the log does not show them causing the combat exception.
+
+The 13:39:32 traceback runs through the farmer's update callback, headless
+HeroAI, the Ray of Judgment build, and Smite Condition's ally selection. Its
+terminal failure is `FrameCache.get_or_create` reading a missing cache key for
+`Checks.Agents.IsConditioned(16)` at `FrameCache.py:54`.
+The owning cache populates and then reads the same shared dictionary without
+synchronizing against its per-frame clear callback. That clear callback uses
+the default Draw context while the farmer ticks from Update context.
+
+A controlled two-thread offline execution of the actual `FrameCache` source
+reproduced this `KeyError` by resetting the cache immediately before its final
+dictionary read. Native callback registration was stubbed; the source cache
+logic was unchanged. This verifies the race is possible and fits the log;
+it does not capture the actual live interleaving. The earlier log25 also
+contains FrameCache errors, before the item-name DLL repair. No cache, build,
+UI-scanner, or farmer code was changed in this log-review step.
+
+The subsequent requested repair changes FrameCache to keep a dictionary
+snapshot per lookup and replace the active dictionary on reset. Hits return
+from that snapshot; late factories publish only into their original frame.
+Deterministic hit/reset and miss/reset tests, None/factory-error/key-shape
+checks, and 8000 lookups concurrent with reset passed. No lock is held across
+a factory or native call.
+
+Button geometry now uses the existing native dialog-host rectangle setter,
+with an additive local-rectangle getter to preserve position or dimensions
+during partial updates. The two stale import-time geometry scans were removed.
+The UI API stub was updated. Strict Pyright passed on all three changed
+Python/stub files; the Win32 DLL build and native getter AddressSanitizer
+checks passed. Black remains unavailable. The newer DLL/PDB snapshot is
+`D:\GWBOTS\Py4GWNative\Py4GW_Reforged_Native\.artifacts\framecache-button-fix-20261125`;
+its native record is `docs/button-geometry-fix.md`. The snapshot retains the
+item-name repair and the pre-existing local campaign-prompt listener change.
+No live injection/drawing check was performed and the deployed DLL was not
+replaced. Partial geometry requires this newer getter; restart clients after
+installing the matching DLL/PDB so the core Python modules also reload.
 
 ## Practical Guidance
 

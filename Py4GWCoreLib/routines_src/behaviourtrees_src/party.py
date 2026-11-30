@@ -992,6 +992,154 @@ class BTParty:
         )
 
     @staticmethod
+    def WaitForQuestState(
+        quest_id: int,
+        state: str,
+        timeout_ms: int = 10000,
+        throttle_interval_ms: int = 250,
+        log: bool = False,
+    ) -> BehaviorTree:
+        """
+        Build a tree that waits until the requested quest reaches a named state.
+
+        Meta:
+          Expose: true
+          Audience: intermediate
+          Display: Wait For Quest State
+          Purpose: Wait until a specific quest id reaches "complete", "active", "in_log", or "absent".
+          UserDescription: Use this when a route needs to wait on a quest reaching a specific state before continuing.
+          Notes: "complete" checks Quest.IsQuestCompleted; "active" checks the current active quest; "in_log"/"absent" check quest log membership.
+        """
+        normalized_state = state.strip().lower()
+
+        def _check_state() -> bool:
+            from ...Quest import Quest
+
+            if normalized_state == "complete":
+                return bool(Quest.IsQuestCompleted(int(quest_id)))
+            if normalized_state == "active":
+                return int(Quest.GetActiveQuest() or 0) == int(quest_id)
+            if normalized_state == "in_log":
+                return int(quest_id) in [int(qid) for qid in (Quest.GetQuestLogIds() or [])]
+            if normalized_state == "absent":
+                return int(quest_id) not in [int(qid) for qid in (Quest.GetQuestLogIds() or [])]
+            raise ValueError(f"WaitForQuestState: unknown state {state!r}")
+
+        def _wait_for_quest_state() -> BehaviorTree.NodeState:
+            if _check_state():
+                _log("BTParty.WaitForQuestState", f"Quest {int(quest_id)} reached state '{normalized_state}'.", log=log)
+                return BehaviorTree.NodeState.SUCCESS
+            return BehaviorTree.NodeState.RUNNING
+
+        return BehaviorTree(
+            BehaviorTree.WaitUntilNode(
+                name=f"WaitForQuestState({int(quest_id)}, {normalized_state})",
+                condition_fn=_wait_for_quest_state,
+                throttle_interval_ms=max(1, int(throttle_interval_ms)),
+                timeout_ms=max(0, int(timeout_ms)),
+            )
+        )
+
+    @staticmethod
+    def WaitForParagonRefrains(
+        refrain_skill_ids: Sequence[int] | None = None,
+        timeout_ms: int = 15000,
+        throttle_interval_ms: int = 250,
+        log: bool = False,
+    ) -> BehaviorTree:
+        """
+        Build a tree that holds out-of-combat movement while a party-wide Echo or
+        Refrain is missing from a live ally who should be carrying it.
+
+        A Paragon's shouts and chants are centered on the Paragon, not the leader,
+        so a non-leader Paragon chasing a moving party can never catch up long
+        enough to re-apply them. This node self-gates: it checks live shared-memory
+        buff and skillbar data for every player and hero in the party and only
+        blocks when it actually finds an equipped Echo/Refrain missing from a
+        living ally. It succeeds immediately in every other case (no Paragon on
+        the bar, the party is already covered, or the party is in combat), so it
+        is safe to insert wherever out-of-combat travel resumes.
+
+        Meta:
+          Expose: true
+          Audience: intermediate
+          Display: Wait For Paragon Refrains
+          Purpose: Pause out-of-combat travel until Heroic Refrain and the other spreadable Paragon echoes are up on every living party member.
+          UserDescription: Use this right before a travel leg resumes after combat on a Paragon-support bar, so the party does not out-walk its own buffs.
+          Notes: Never blocks in combat. Succeeds immediately if nobody in the party has an Echo/Refrain equipped, or if coverage is already complete.
+        """
+        def _resolve_default_refrain_ids() -> list[int]:
+            from ...Skill import Skill
+
+            names = (
+                "Heroic_Refrain",
+                "Mending_Refrain",
+                "Bladeturn_Refrain",
+                "Hasty_Refrain",
+                "Burning_Refrain",
+                "Blazing_Finale",
+                "Energizing_Finale",
+                "Aggressive_Refrain",
+            )
+            return [int(Skill.GetID(name) or 0) for name in names]
+
+        def _has_full_coverage() -> bool:
+            from ...enums_src.GameData_enums import Range
+            from ..Checks import Checks
+
+            # Never hold up the party mid-fight; only travel resumption is gated.
+            if Checks.Agents.InAggro(Range.Earshot.value):
+                return True
+
+            watch_ids = {int(i) for i in (refrain_skill_ids or _resolve_default_refrain_ids()) if i}
+            if not watch_ids:
+                return True
+
+            slots = GLOBAL_CACHE.ShMem.GetAllActiveSlotsData() or []
+            living_allies = [
+                slot for slot in slots
+                if (slot.IsAccount or slot.IsHero)
+                and not slot.IsPet
+                and not slot.IsNPC
+                and int(slot.AgentData.AgentID or 0) > 0
+                and slot.AgentData.Is_Alive
+            ]
+            if len(living_allies) <= 1:
+                return True
+
+            equipped_ids: set[int] = set()
+            for ally in living_allies:
+                for skill in ally.AgentData.Skillbar.Skills:
+                    skill_id = int(skill.Id or 0)
+                    if skill_id in watch_ids:
+                        equipped_ids.add(skill_id)
+            if not equipped_ids:
+                return True
+
+            for ally in living_allies:
+                active_buff_ids = {
+                    int(buff.SkillId or 0) for buff in ally.AgentData.Buffs.Buffs if int(buff.SkillId or 0) > 0
+                }
+                if equipped_ids - active_buff_ids:
+                    return False
+            return True
+
+        def _wait_for_refrains() -> BehaviorTree.NodeState:
+            if _has_full_coverage():
+                return BehaviorTree.NodeState.SUCCESS
+            _log("BTParty.WaitForParagonRefrains", "Holding travel: an equipped Echo/Refrain is missing on a party member.", log=log)
+            return BehaviorTree.NodeState.RUNNING
+
+        return BehaviorTree(
+            BehaviorTree.WaitUntilNode(
+                name="WaitForParagonRefrains",
+                condition_fn=_wait_for_refrains,
+                throttle_interval_ms=max(1, int(throttle_interval_ms)),
+                timeout_ms=max(0, int(timeout_ms)),
+            )
+        )
+
+    @staticmethod
     def IsQuestInLog(quest_id: int, log: bool = False) -> BehaviorTree:
         """
         Build a condition tree that succeeds when the requested quest id is present in the quest log.

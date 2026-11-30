@@ -853,6 +853,32 @@ def SendDialog(dialog_id: int | str, log: bool = False, multi_account: bool = Fa
         suspend_shared_options=True,
     )
 
+def SendFollowUpDialog(dialog_id: int | str, log: bool = False, multi_account: bool = False) -> BehaviorTree:
+    """Send a follow-up dialog_id (a later step in a chained NPC conversation,
+    e.g. a quest reward or an offer that appears right after accepting) to the
+    NPC targeted by the most recent multibox-capturing dialog step.
+
+    Unlike SendDialog(multi_account=True) -- which broadcasts SendManualDialog
+    and trusts every follower is still targeting the right NPC with no way to
+    recover if it isn't -- this re-sends via the captured target id, which
+    re-follows and re-interacts with that agent on each follower before
+    sending, so it is unaffected by HeroAI re-targeting a follower in the gap
+    between broadcasts (HeroAI is only suspended for the duration of each
+    individual message, not for the whole dialog chain)."""
+    if multi_account:
+        return _pause_heroai_for_action(
+            RoutinesBT.Composite.Sequence(
+                RoutinesBT.Player.SendDialog(dialog_id=dialog_id, log=log),
+                _send_multibox_dialog_to_target(dialog_id=dialog_id, log=log),
+                name="SendFollowUpDialogMultibox",
+            ),
+            suspend_shared_options=True,
+        )
+    return _pause_heroai_for_action(
+        RoutinesBT.Player.SendDialog(dialog_id=dialog_id, log=log),
+        suspend_shared_options=True,
+    )
+
 def DialogAtXY(
     pos: PointOrPath,
     dialog_id: int | str,
@@ -2258,6 +2284,9 @@ def WaitForQuestState(quest_id: int,state: str,timeout_ms: int = 10000,throttle_
 
 def AbandonQuest(quest_id: int,multi_account: bool = False,include_self: bool = True,timeout_ms: int = 10_000,aftercast_ms: int = 250,log: bool = False,) -> BehaviorTree:
     return RoutinesBT.Party.AbandonQuest(quest_id=quest_id,multi_account=multi_account,include_self=include_self,timeout_ms=timeout_ms,aftercast_ms=aftercast_ms,log=log,)
+
+def WaitForParagonRefrains(refrain_skill_ids: SequenceABC[int] | None = None,timeout_ms: int = 15000,throttle_interval_ms: int = 250,log: bool = False,) -> BehaviorTree:
+    return RoutinesBT.Party.WaitForParagonRefrains(refrain_skill_ids=refrain_skill_ids,timeout_ms=timeout_ms,throttle_interval_ms=throttle_interval_ms,log=log,)
 
 
 def LogoutToCharacterSelect() -> BehaviorTree:

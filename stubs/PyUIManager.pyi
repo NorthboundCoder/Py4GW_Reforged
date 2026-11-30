@@ -170,6 +170,16 @@ class UIFrame:
         ...
 
 class UIManager:
+    @staticmethod
+    def dialog_host_get_frame_rect(frame_id: int) -> Optional[Tuple[float, float, float, float]]:
+        """Read local x/y/width/height on the game thread; None if unavailable."""
+        ...
+
+    @staticmethod
+    def dialog_host_set_frame_rect(frame_id: int, x: float, y: float, width: float, height: float) -> bool:
+        """Set the local rectangle; False also means queued when called off the game thread."""
+        ...
+
     # ---- Global state / language ----
     @staticmethod
     def get_text_language() -> int: ...

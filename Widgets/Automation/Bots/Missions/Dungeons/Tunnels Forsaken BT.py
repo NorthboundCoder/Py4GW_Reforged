@@ -49,8 +49,8 @@ PCON_RESTOCK_ITEMS = tuple((int(model_id), 10) for model_id in PCON_UPKEEPS)
 SUMMON_RESTOCK_ITEMS = tuple((int(model_id), 10) for model_id in SUMMON_MODEL_IDS)
 
 INVENTORY_BAG_IDS = frozenset((1, 2, 3, 4))
-ID_KIT_MODEL_IDS = (int(ModelID.Superior_Identification_Kit.value),)
-SALVAGE_KIT_MODEL_IDS = (int(ModelID.Superior_Salvage_Kit.value),)
+ID_KIT_MODEL_IDS = (int(ModelID.Identification_Kit.value),)
+SALVAGE_KIT_MODEL_IDS = (int(ModelID.Expert_Salvage_Kit.value),)
 MERCHANT_RULES_WIDGET_NAME = "MerchantRules"
 INVENTORY_PLUS_WIDGET_NAME = "InventoryPlus"
 
@@ -1264,11 +1264,11 @@ def _draw_run_config() -> None:
         if value != _inventory_min_free_slots:
             _inventory_min_free_slots = value
             changed = True
-        value = max(0, int(PyImGui.input_int("Minimum Superior ID kits", _inventory_min_id_kits)))
+        value = max(0, int(PyImGui.input_int("Minimum ID kits", _inventory_min_id_kits)))
         if value != _inventory_min_id_kits:
             _inventory_min_id_kits = value
             changed = True
-        value = max(0, int(PyImGui.input_int("Minimum Superior salvage kits", _inventory_min_salvage_kits)))
+        value = max(0, int(PyImGui.input_int("Minimum Expert salvage kits", _inventory_min_salvage_kits)))
         if value != _inventory_min_salvage_kits:
             _inventory_min_salvage_kits = value
             changed = True
@@ -1942,6 +1942,8 @@ L1_OPENING = [Vec2f(-13102.00, -6841.00), Vec2f(-11660.00, -7585.00), Vec2f(-783
 L1_KEY_ROUTE = [Vec2f(-9672.00, -3286.00), Vec2f(-11186.00, -1788.00), Vec2f(-10727.00, -304.00), Vec2f(-8618.00, 3132.00),]
 L2_ROUTE = [Vec2f(-2196.00, 12191.00), Vec2f(1228.00, 16292.00), Vec2f(-764.00, 17454.00), Vec2f(-643.00, 20296.00), Vec2f(-2584.00, 21152.00), Vec2f(-3558.00, 21554.00), Vec2f(-3788.00, 21873.00), Vec2f(-6974.00, 20808.00), Vec2f(-9017.00, 21345.00), Vec2f(-9967,21872),Vec2f(-11685,21978),  Vec2f(-16238.00, 17982.00), Vec2f(-16724.00, 15846.00), Vec2f(-13865.00, 17135.00), Vec2f(-12848.00, 18506.00), Vec2f(-10956.00, 19044.00), Vec2f(-9889.00, 18907.00), Vec2f(-8953.00, 18720.00), Vec2f(-7921.00, 18913.00), Vec2f(-7456.00, 18718.00), Vec2f(-6272.00, 17188.00), Vec2f(-5910.00, 14892.00), Vec2f(-7177.00, 13320.00), Vec2f(-10482.00, 14259.00), Vec2f(-10816.00, 15686.00), Vec2f(-12402.00, 15310.00), Vec2f(-14553.00, 12670.00), Vec2f(-16047.00, 10162.00), Vec2f(-16759.00, 7708.00), Vec2f(-16748.00, 5350.00)]
 L3_ROUTE_A = [Vec2f(-11162.00, 3309.00), Vec2f(-10127.00, 2505.00), Vec2f(-17353.00, -952.00), Vec2f(-16397.00, -3496.00), Vec2f(-15176.00, -3768.00), Vec2f(-13875.00, -4543.00), Vec2f(-14111.00, -6232.00), Vec2f(-13875.00, -4543.00), Vec2f(-10724.00, -3552.00)]
+# Ends at the beacon that summons the level 3 boss encounter (see legacy FSM route_b).
+L3_BEACON_ROUTE = [Vec2f(-13244.00, -2246.00), Vec2f(-10537.00, -1300.00), Vec2f(-10264.00, -4463.00)]
 L3_ROUTE_B = [Vec2f(-9820.00, -2108.00), Vec2f(-8166.00, 1081.00), Vec2f(-5090.00, -78.00), Vec2f(-6212.00, -2777.00)]
 L3_BOSS_ROUTE = [Vec2f(-7771.00, -6279.00), Vec2f(-11025.00, -7480.00), Vec2f(-12939.00, -8238.00), Vec2f(-13836.00, -8918.00),]
 
@@ -1966,6 +1968,7 @@ def _shrine_resume_candidates(map_id: int) -> list[tuple[str, Vec2f]]:
     if map_id == TUNNELS_L3:
         return [
             *[(f"Level 3 Route A - Point {index:02d}", point) for index, point in enumerate(L3_ROUTE_A, start=1)],
+            *[(f"Level 3 Beacon - Point {index:02d}", point) for index, point in enumerate(L3_BEACON_ROUTE, start=1)],
             *[(f"Level 3 Door Approach - Point {index:02d}", point) for index, point in enumerate(L3_ROUTE_B, start=1)],
             *[(f"Level 3 Boss Route - Point {index:02d}", point) for index, point in enumerate(L3_BOSS_ROUTE, start=1)],
         ]
@@ -2778,6 +2781,7 @@ def get_execution_steps() -> list[tuple[str, Callable[[], BehaviorTree]]]:
 
         ("Level 3 Start", Level3_Start),
         *_vanquish_point_steps("Level 3 Route A", TUNNELS_L3, L3_ROUTE_A),
+        *_vanquish_point_steps("Level 3 Beacon", TUNNELS_L3, L3_BEACON_ROUTE),
         *_vanquish_point_steps("Level 3 Door Approach", TUNNELS_L3, L3_ROUTE_B),
         ("Level 3 Open Dungeon Door", Level3_OpenDoor),
         *_vanquish_point_steps("Level 3 Boss Route", TUNNELS_L3, L3_BOSS_ROUTE),

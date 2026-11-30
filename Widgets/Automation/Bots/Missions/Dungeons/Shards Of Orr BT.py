@@ -4348,7 +4348,7 @@ def CollectInsideReward() -> BehaviorTree:
             BT.TargetAgentByName(agent_name='Shandra', log=True),
             BT.LogMessage(message='Shandra was found near the final chest. Attempting to collect the Lost Souls reward.', module_name=MODULE_NAME),
             BT.InteractTargetAndSendDialog(dialog_id=SHANDRA_REWARD_DIALOG, multi_account=True, log=True),
-            BT.SendDialog(dialog_id=SHANDRA_REWARD_DIALOG, multi_account=True, log=True),
+            BT.SendFollowUpDialog(dialog_id=SHANDRA_REWARD_DIALOG, multi_account=True, log=True),
             BT.WaitForQuestCleared(LOST_SOULS_QUEST_ID, timeout_ms=15000),
             BT.Move(FENDI_CHEST_SAFE_POSITION, pause_on_combat=False, log=False),
         ],

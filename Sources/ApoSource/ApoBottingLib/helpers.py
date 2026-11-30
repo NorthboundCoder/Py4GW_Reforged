@@ -256,17 +256,39 @@ def _pause_heroai_for_action(action_tree: BehaviorTree, suspend_shared_options: 
         else []
     )
 
+    def _best_effort_settle(settle_name: str) -> BehaviorTree:
+        # A slow/stuck account can make _wait_until_player_action_settles()
+        # time out (return FAILURE) instead of ever settling. Since this runs
+        # inside a Sequence ahead of the HeroAI restore steps below, letting
+        # that FAILURE propagate would short-circuit the Sequence and skip
+        # restoring HeroAI entirely -- leaving Following/Avoidance/Combat
+        # disabled forever (the account "freezes in place and never
+        # recovers"). Settling is a courtesy wait, not a precondition for
+        # restoring control, so a timeout here must not block the restore.
+        return BehaviorTree(
+            BehaviorTree.SelectorNode(
+                name=settle_name,
+                children=[
+                    BehaviorTree.SubtreeNode(
+                        name=f'{settle_name}Attempt',
+                        subtree_fn=lambda node: _wait_until_player_action_settles(),
+                    ),
+                    BehaviorTree.SucceederNode(name=f'{settle_name}TimedOut'),
+                ],
+            )
+        )
+
     guarded_action = RoutinesBT.Composite.Sequence(
         *suspend_shared,
         _save_headless_heroai_state(),
         action_tree,
-        _wait_until_player_action_settles(),
+        _best_effort_settle(f'{name}SettleBeforeRestore'),
         *guarded_restore_shared,
         _restore_headless_heroai_state(),
         name=name,
     )
     restore_after_failure = RoutinesBT.Composite.Sequence(
-        _wait_until_player_action_settles(),
+        _best_effort_settle(f'{name}SettleBeforeFailureRestore'),
         *failure_restore_shared,
         _restore_headless_heroai_state(),
         BehaviorTree(BehaviorTree.FailerNode(name=f'{name}Failed')),

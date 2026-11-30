@@ -6,8 +6,18 @@ agent-workflow research documents.
 
 ## Authority and status
 
+- `legendary-guardian-bt-plan.md` records confirmed single-account/multibox
+  requirements, the current modular source review, initial nine-mission
+  scope, the initial four-Prophecies implementation, runtime failure evidence,
+  corrections and offline verification. Live mission verification is pending.
+  GNW has a user-reported successful run; Fort Ranik's targeted interactions,
+  objective checks and cinematic handling are corrected offline and await
+  live validation. Surmia and Nolani still require their mission-specific review.
 - `bottingtree-and-bt-routines-guide.md` describes the current relationship
   between `BehaviorTree`, `RoutinesBT`, `BottingTree`, and `ApoSource` wrappers.
+  It also records the additive Totem Axe farmer port, startup and end-of-run
+  failures and corrections, the native item-name decode crash investigation,
+  offline verification, and outstanding client checks.
 - `behavior-tree-metadata-preparation-guide.md` records the metadata contract
   prepared for discovery/configurator tooling without redesigning runtime
   execution.

@@ -32,16 +32,25 @@ Architecture:
 Functions resolved via FindAssertion (FrApi.cpp string-anchoring) survive
 EXE rebuilds.
 
-EXE Build: 06-14-2026 (verified against loaded Gw.exe(Symbols))
+Geometry now uses the native dialog-host rectangle API. The historical
+FrameSetSize/FrameSetPosition descriptions are not ctypes call targets.
+The remaining control scans originate from the 06-14-2026 investigation.
 """
 
 import ctypes
-from typing import Optional
+from typing import Optional, Protocol, cast
 
 from ...Scanner import Scanner, ScannerSection
 from ..internals.prototypes import Prototypes
 from ..internals.native_function import NativeFunction
 import PyGameThread
+import PyUIManager
+
+
+class _NativeCall(Protocol):
+    def is_valid(self) -> bool: ...
+
+    def directCall(self, *args: object) -> int | None: ...
 
 
 # ============================================================================
@@ -147,10 +156,13 @@ _create_component_addr = Scanner.Find(
 )
 _create_component_addr = Scanner.ToFunctionStart(_create_component_addr)
 
-FrameCreate_Func = NativeFunction.from_address(
-    name="FrameCreate_Func",
-    address=_create_component_addr,
-    prototype=Prototypes["U32_U32_U32_U32_U32_U32"],
+FrameCreate_Func = cast(
+    _NativeCall,
+    NativeFunction.from_address(
+        name="FrameCreate_Func",
+        address=_create_component_addr,
+        prototype=Prototypes["U32_U32_U32_U32_U32_U32"],
+    ),
 )
 
 # CtlBtnSetTextLiteral — sends msg 0x5E to set button text after creation.
@@ -164,89 +176,13 @@ _set_text_addr = Scanner.Find(
 )
 _set_text_addr = Scanner.ToFunctionStart(_set_text_addr)
 
-CtlBtnSetTextLiteral_Func = NativeFunction.from_address(
-    name="CtlBtnSetTextLiteral_Func",
-    address=_set_text_addr,
-    prototype=Prototypes["Void_U32_WCharP"],
-)
-
-
-# ============================================================================
-# FrameSetSize — FrApi.cpp line 0x880, EXE 0x0062f9a0
-# Resolved via FindAssertion (survives EXE rebuilds).
-# Prototype: void __cdecl FrameSetSize(uint32 frameId, Coord2f* size)
-# ============================================================================
-
-def _resolve_frameset_size() -> int:
-    """Resolve FrameSetSize via FindAssertion on FrApi.cpp anchor."""
-    addr = Scanner.FindAssertion("FrApi.cpp", "frameId", 0x880, 0)
-    if addr:
-        fn_start = Scanner.ToFunctionStart(addr, 0x100)
-        if fn_start:
-            print(f"[ButtonMethods] FrameSetSize resolved @ 0x{fn_start:08X}")
-            return fn_start
-
-    # Fallback: byte pattern from known EXE build 06-14
-    # PUSH DWORD [EBP+0xC]; MOV ECX, [EBP+0x8]; CALL FrApi_body
-    addr = Scanner.Find(
-        b"\xFF\x75\x0C\x8B\x4D\x08\xE8",
-        "xxxxxxx",
-        0, ScannerSection.TEXT,
-    )
-    if addr:
-        fn_start = Scanner.FunctionFromNearCall(addr + 2, True)  # CALL target
-        if fn_start:
-            print(f"[ButtonMethods] FrameSetSize resolved via byte-pattern fallback @ 0x{fn_start:08X}")
-            return fn_start
-
-    print("[ButtonMethods] ERROR: FrameSetSize resolution failed")
-    return 0
-
-_frame_set_size_addr = _resolve_frameset_size()
-
-FrameSetSize_Func = NativeFunction.from_address(
-    name="FrameSetSize_Func",
-    address=_frame_set_size_addr,
-    prototype=Prototypes["Void_U32_VoidP"],
-)
-
-
-# ============================================================================
-# FrameSetPosition — FrApi.cpp line 0x85c, EXE 0x0062f7f0
-# Resolved via FindAssertion (survives EXE rebuilds).
-# Prototype: void __cdecl FrameSetPosition(uint32 frameId, Coord2f* pos)
-# ============================================================================
-
-def _resolve_frameset_position() -> int:
-    """Resolve FrameSetPosition via FindAssertion on FrApi.cpp anchor."""
-    addr = Scanner.FindAssertion("FrApi.cpp", "frameId", 0x85c, 0)
-    if addr:
-        fn_start = Scanner.ToFunctionStart(addr, 0x100)
-        if fn_start:
-            print(f"[ButtonMethods] FrameSetPosition resolved @ 0x{fn_start:08X}")
-            return fn_start
-
-    # Fallback: byte pattern from known EXE build 06-14
-    addr = Scanner.Find(
-        b"\xFF\x75\x0C\x8B\x4D\x08\xE8",
-        "xxxxxxx",
-        0, ScannerSection.TEXT,
-    )
-    if addr:
-        fn_start = Scanner.FunctionFromNearCall(addr + 2, True)
-        if fn_start:
-            print(f"[ButtonMethods] FrameSetPosition resolved via byte-pattern fallback @ 0x{fn_start:08X}")
-            return fn_start
-
-    print("[ButtonMethods] ERROR: FrameSetPosition resolution failed")
-    return 0
-
-_frame_set_pos_addr = _resolve_frameset_position()
-
-FrameSetPosition_Func = NativeFunction.from_address(
-    name="FrameSetPosition_Func",
-    address=_frame_set_pos_addr,
-    prototype=Prototypes["Void_U32_VoidP"],
+CtlBtnSetTextLiteral_Func = cast(
+    _NativeCall,
+    NativeFunction.from_address(
+        name="CtlBtnSetTextLiteral_Func",
+        address=_set_text_addr,
+        prototype=Prototypes["Void_U32_WCharP"],
+    ),
 )
 
 
@@ -282,10 +218,13 @@ def _resolve_frame_mouse_enable() -> int:
 
 _frame_mouse_enable_addr = _resolve_frame_mouse_enable()
 
-FrameMouseEnable_Func = NativeFunction.from_address(
-    name="FrameMouseEnable_Func",
-    address=_frame_mouse_enable_addr,
-    prototype=Prototypes["Void_U32_U32_U32_U32"],
+FrameMouseEnable_Func = cast(
+    _NativeCall,
+    NativeFunction.from_address(
+        name="FrameMouseEnable_Func",
+        address=_frame_mouse_enable_addr,
+        prototype=Prototypes["Void_U32_U32_U32_U32"],
+    ),
 )
 
 
@@ -317,10 +256,13 @@ def _resolve_frame_new_subclass() -> int:
 
 _frame_new_subclass_addr = _resolve_frame_new_subclass()
 
-FrameNewSubclass_Func = NativeFunction.from_address(
-    name="FrameNewSubclass_Func",
-    address=_frame_new_subclass_addr,
-    prototype=Prototypes["U32_U32_U32_U32"],
+FrameNewSubclass_Func = cast(
+    _NativeCall,
+    NativeFunction.from_address(
+        name="FrameNewSubclass_Func",
+        address=_frame_new_subclass_addr,
+        prototype=Prototypes["U32_U32_U32_U32"],
+    ),
 )
 
 
@@ -349,8 +291,9 @@ class ButtonMethods:
     """
     Create native GW buttons using the CtlBtnProc (engine-level) FrameProc.
 
-    All calls are automatically enqueued to the game thread via NativeFunction.
-    EXE build: 06-14-2026.
+    Public actions are enqueued to the game thread. Geometry uses the native
+    dialog-host rectangle API; the remaining control scans retain their legacy
+    build-specific resolution paths.
 
     Path B — Flat Engine Button:
         1. FrameCreate(parent, flags, childIdx, CtlBtnProc, userData, label)
@@ -361,6 +304,33 @@ class ButtonMethods:
         6. FrameSetPosition(buttonId, x, y)
     """
 
+    @staticmethod
+    def _apply_frame_rect(
+        frame_id: int,
+        x: float | None = None,
+        y: float | None = None,
+        width: float | None = None,
+        height: float | None = None,
+    ) -> bool:
+        """Apply local geometry inside an existing game-thread action."""
+        if x is None or y is None or width is None or height is None:
+            if not hasattr(PyUIManager.UIManager, "dialog_host_get_frame_rect"):
+                print("[ButtonMethods] Partial geometry updates require the updated Py4GW.dll")
+                return False
+            rect = PyUIManager.UIManager.dialog_host_get_frame_rect(frame_id)
+            if rect is None:
+                print(f"[ButtonMethods] Cannot read local geometry for frame {frame_id}")
+                return False
+            old_x, old_y, old_width, old_height = rect
+            x = old_x if x is None else x
+            y = old_y if y is None else y
+            width = old_width if width is None else width
+            height = old_height if height is None else height
+        applied = PyUIManager.UIManager.dialog_host_set_frame_rect(frame_id, x, y, width, height)
+        if not applied:
+            print(f"[ButtonMethods] Native rectangle setter unavailable for frame {frame_id}")
+        return applied
+
     # ── Low-level NativeFunction wrappers (all PyGameThread.enqueue'd) ──────────
 
     @staticmethod
@@ -369,16 +339,9 @@ class ButtonMethods:
         width: float,
         height: float,
     ) -> None:
-        """Set a frame's dimensions via native FrameSetSize."""
-        def _action():
-            if not FrameSetSize_Func.is_valid():
-                print("[ButtonMethods] FrameSetSize_Func not resolved")
-                return
-            coord = Coord2f(width, height)
-            FrameSetSize_Func.directCall(
-                ctypes.c_uint32(frame_id),
-                ctypes.cast(ctypes.byref(coord), ctypes.c_void_p),
-            )
+        """Set dimensions through the native rectangle owner, preserving local position."""
+        def _action() -> None:
+            ButtonMethods._apply_frame_rect(frame_id, width=width, height=height)
         PyGameThread.enqueue(_action)
 
     @staticmethod
@@ -387,16 +350,9 @@ class ButtonMethods:
         x: float,
         y: float,
     ) -> None:
-        """Set a frame's position via native FrameSetPosition."""
-        def _action():
-            if not FrameSetPosition_Func.is_valid():
-                print("[ButtonMethods] FrameSetPosition_Func not resolved")
-                return
-            coord = Coord2f(x, y)
-            FrameSetPosition_Func.directCall(
-                ctypes.c_uint32(frame_id),
-                ctypes.cast(ctypes.byref(coord), ctypes.c_void_p),
-            )
+        """Set local position through the native rectangle owner, preserving dimensions."""
+        def _action() -> None:
+            ButtonMethods._apply_frame_rect(frame_id, x=x, y=y)
         PyGameThread.enqueue(_action)
 
     @staticmethod
@@ -505,8 +461,11 @@ class ButtonMethods:
                 raise RuntimeError("CtlBtnProc_Callback not resolved")
 
             cb_addr = CtlBtnProc_Callback.func_ptr
+            if not isinstance(cb_addr, int):
+                print("[ButtonMethods] CtlBtnProc callback has no native address")
+                return
             label_buf = ctypes.create_unicode_buffer(label_text) if label_text else None
-            label_ptr = ctypes.cast(label_buf, ctypes.c_void_p).value if label_buf else 0
+            label_ptr = (ctypes.cast(label_buf, ctypes.c_void_p).value or 0) if label_buf else 0
 
             # Step 1: Create the button frame via FrameCreate with CtlBtnProc
             frame_id = FrameCreate_Func.directCall(
@@ -525,26 +484,14 @@ class ButtonMethods:
             print(f"[ButtonMethods] Flat button created with frame_id={frame_id}")
 
             # Step 2: Fix the thin strip — set dimensions
-            if FrameSetSize_Func.is_valid() and width > 0 and height > 0:
-                coord = Coord2f(width, height)
-                FrameSetSize_Func.directCall(
-                    ctypes.c_uint32(frame_id),
-                    ctypes.cast(ctypes.byref(coord), ctypes.c_void_p),
-                )
+            if width > 0 and height > 0:
+                ButtonMethods._apply_frame_rect(frame_id, pos_x, pos_y, width, height)
 
             # Step 3: Set caption text (after creation)
             if label_text and CtlBtnSetTextLiteral_Func.is_valid():
                 CtlBtnSetTextLiteral_Func.directCall(
                     ctypes.c_uint32(frame_id),
                     label_buf,
-                )
-
-            # Step 4: Set position
-            if FrameSetPosition_Func.is_valid():
-                coord = Coord2f(pos_x, pos_y)
-                FrameSetPosition_Func.directCall(
-                    ctypes.c_uint32(frame_id),
-                    ctypes.cast(ctypes.byref(coord), ctypes.c_void_p),
                 )
 
             # Step 5: Enable mouse input
@@ -613,8 +560,10 @@ class ButtonMethods:
             return None
 
         cb_addr = CtlBtnProc_Callback.func_ptr
+        if not isinstance(cb_addr, int):
+            return None
         label_buf = ctypes.create_unicode_buffer(label_text) if label_text else None
-        label_ptr = ctypes.cast(label_buf, ctypes.c_void_p).value if label_buf else 0
+        label_ptr = (ctypes.cast(label_buf, ctypes.c_void_p).value or 0) if label_buf else 0
 
         frame_id = FrameCreate_Func.directCall(
             ctypes.c_uint32(parent_frame_id),
