@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
+from typing import cast
 
 
 class TargetRegistryKind(str, Enum):
@@ -45,6 +46,7 @@ AgentTargetValue = AgentTargetDefinition | tuple[tuple[int, ...], str] | tuple[t
 
 
 NPC_TARGETS: dict[str, AgentTargetValue] = {
+    "WATCHMAN_PRAMAS": AgentTargetDefinition(display_name="Watchman Pramas"),
     "MERCHANT": ((223, 12, 0, 0), "Merchant"),
     "CRAFTING_MATERIAL_TRADER": (((218, 12, 0, 0),), "Crafting Material Trader"),
     "RARE_MATERIAL_TRADER": (((219, 12, 0, 0),), "Rare Material Trader"),
@@ -393,9 +395,11 @@ def _normalize_agent_target(value: AgentTargetValue | None) -> AgentTargetDefini
 
     encoded_names_raw, display_name = value
     if encoded_names_raw and isinstance(encoded_names_raw[0], int):
-        encoded_names = (tuple(int(v) for v in encoded_names_raw),)
+        encoded_names = (tuple(int(v) for v in cast(tuple[int, ...], encoded_names_raw)),)
     else:
-        encoded_names = tuple(tuple(int(v) for v in encoded_name) for encoded_name in encoded_names_raw)
+        encoded_names = tuple(
+            tuple(int(v) for v in encoded_name) for encoded_name in cast(tuple[tuple[int, ...], ...], encoded_names_raw)
+        )
 
     return AgentTargetDefinition(
         display_name=str(display_name or ""),

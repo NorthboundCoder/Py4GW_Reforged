@@ -677,3 +677,490 @@ bonus credit, both load/fire sequences, solo/HM behavior without the optional
 lure, and final outpost arrival. The broader native rendering assertion is
 not addressed or declared fixed by this Python mission correction. Surmia
 and Nolani remain pending their mission-specific corrections.
+
+## GNW and Fort Ranik consolidation, 2026-11-30
+
+Status: implemented; offline-verified, live injected-client validation pending.
+Owner: `Widgets/Automation/Bots/Missions/Legendary Guardian BT.py`; route data
+remains in the two Prophecies JSON recipes. The active checkout is now
+`D:\GWBOTS\PyRefMine\Py4GW_Reforged`, on the user's committed `81af8639`
+baseline. Earlier source-path references above are historical provenance.
+
+Compared the updated local `D:\GWBOTS\leggau\ZaishenRunner\Missions` GNW
+and Fort Ranik scripts, then consolidated both into the existing BT runner.
+No AutoIt runtime, core API, native binding, shared-memory layout, settings
+schema, or additional account-selection policy was introduced.
+
+GNW now verifies passage after named Calhaan/lever interactions with up to
+four local attempts; joins recorded routes at the nearest waypoint after gate
+checks; retries armor collection while accepting an existing matching ground
+drop; still requires all four inventory models; and replaces fixed Kilnn
+clicks with named, objective-verified hand-in attempts. Historical reward bits
+alone no longer satisfy that hand-in. Hard Mode gets the bounded Grawl/gargoyle
+wait. Scouting accepts the current scout/run objectives if a cinematic event
+falls between frames, cancels the old move order, and bounds the fallback
+trigger approach. The recorded retreat replaces the older sparse route, with
+an explicit raised-walkway/bridge check, a plane-14 fallback only after detected
+northward reversal, a bounded devourer stop, and conditional hero rear guard.
+The plane number is recorded AU3 reference data, not a newly inferred memory
+layout; its live behavior remains to be verified against this DLL/client.
+
+Fort now guards Armin during the approach and initial talk, fails the attempt
+if his death is observed before securing the bonus, and bounds his defence.
+Its reactive movement lets existing HeroAI fight, detects distant fights with
+no count/health/distance progress for 30 seconds, and stops those foes pinning
+the route. The boss is not silently added to the skipped-foe set. Parts retain
+name/model/ownership filtering and require held-item evidence before return;
+collection is retried locally, existing ground drops are reused, and every
+hand-in still requires its own completed objective. The holding check uses the
+existing Agent.IsHoldingItem public API, not a new bundle-pointer reader.
+
+The first trebuchet waits eight seconds after repair, makes up to four pulls
+with 14-second observation windows, and verifies a substantial enemy-count
+reduction in its recorded blast area. With no initial foes, two pulls suffice.
+Unverified firing fails the attempt instead of claiming the shot worked. The
+second trebuchet uses only an available last hero in HM, waits for a group in
+the blast area or a bounded lure timeout, fires, and releases its flag. A full
+player party does not gain a hero. Existing user flags are left alone; only
+flags created by this mission are released on completion/stop/recovery. The
+recorded west-side boss approach and a bounded Torch Spitfur finish replace
+the former short final path followed by a map wait.
+
+These checks supplement the existing final destination and all-participant
+mission/bonus verification. Compared with AU3, required bonus/shot failures
+enter the existing bounded retry/recovery path rather than continuing as if
+verified. Surmia and Nolani remain outside this consolidation.
+
+Verification command: `python tests/automation/test_guardian_mission_mechanics.py`.
+The harness executes the actual Guardian and BehaviorTree node definitions,
+replacing only injected bindings and external action helpers. It makes no
+live client calls. Regressions cover gate passage failures, missing current
+bonus acknowledgement, missed cinematic events, raised walkway recovery and
+its timeout, Armin protection/death, stalled distant fights, repair prerequisites,
+shot retry/timing/failure, player-only parties, owned-flag cleanup, verified
+pickup versus ground disappearance, completed-part skipping, boss death and
+bounded missing-boss waits, and construction of both full recipe planners.
+Final verification: all 20 offline regressions passed. Strict Pyright on the
+runner and test harness reported zero errors/warnings. Black check passed;
+Ruff checks E4/E7/E9/F/B passed using the project configuration. Syntax, both
+JSON recipes, unique route names and Git whitespace checks passed. No live
+NM/HM or solo/multibox success is claimed by these checks.
+
+Reference SHA-256 (`GreatNorthernWall.au3`): `b9963d956c191f523711365822aa6cdec0305482625d4a764679a428770f4d54`.
+
+Reference SHA-256 (`FortRanik.au3`): `ab69d8f388e1ca257746ca3c8ab905c0261c762b7e328f8efc526ce71fcb5fa1`.
+
+## Fort Ranik visible-part name correction, 2026-11-30
+
+The user's live screenshot shows a ground item labelled `Salvaged Restraining
+Bolt` while the runner repeatedly waits for an eligible named drop. The filter
+required the shorthand `Restraining Bolt`; the owning ItemCache also preserves
+item colour markup in returned names. This explains why a visible part can be
+rejected before the pickup helper is called. The original fixture used the same
+shorthand and did not reproduce that display-name boundary.
+
+The mission filter now reuses `ImGui.strip_markdown`, normalizes whitespace and
+case, and accepts either the exact shorthand or its `Salvaged ` prefix form.
+The compatibility rule applies to all three parts; only the Bolt's live label
+is established by this screenshot. Source anchor, ownership, positive model ID,
+held-item evidence and completed delivery-objective checks remain required.
+No ItemCache, decoding, native, or persistence implementation was changed.
+
+The fixture now returns the colour-tagged salvaged Bolt name. Additional
+regressions exercise prefixed colour-tagged names for all three parts and
+rejection of a foreign allocation. All 22 offline regressions passed; strict
+Pyright reports zero errors/warnings on the runner and harness; Black,
+focused Ruff E4/E7/E9/F/B, syntax and Git whitespace checks passed. Actual
+post-fix pickup and hand-in still require a new live Fort Ranik run.
+
+## Replaying completed missions for testing, 2026-11-30
+
+A live screenshot shows GNW skipped because every participant already holds
+mission and bonus credit. Added `Replay completed missions (testing)` beside
+Hard Mode. It defaults off and persists as `Run/replay_completed` through the
+existing account-scoped Settings document. Enabling it bypasses only the
+all-participant historical-reward skip; outpost access, party preparation,
+mission execution, current objective checks, final destination, reward-state
+verification, failure retries and their budget remain in effect.
+
+The existing `Retries after first attempt` setting still governs failed runs.
+Replay does not loop successful missions automatically. Select only GNW and
+enable replay to repeat the mission for live validation. Start from an outpost.
+For a mission whose rewards were already earned, progress/result text labels
+it a replay and explicitly states that reward credit was pre-existing. It
+must not present historical reward bits as newly earned credit.
+
+Offline regressions cover the unchanged default skip, completed GNW reaching
+a fresh mission build, persistence through Settings, and honest replay result
+text. The suite now has 26 cases. Final strict typing, formatting, focused
+lint and whitespace results are reported with the change. Live GNW replay
+and mission completion still require client testing.
+
+## GNW opening Calhaan approach correction, 2026-11-30
+
+Status: superseded by the NPC-owned approach correction below; retained as history.
+
+The user's live screenshot shows step 5, the opening Calhaan interaction,
+while the party moves away. A follow-up inspector reports Calhaan at
+(4986.84, -12152.93); the runtime step log's (5265, -12140) is the player
+position, approximately 278 units away. The coarse reference NPC anchor
+(5008, -12094) is approximately 63 units from the inspected NPC and is used
+only for candidate filtering. No 300-unit correction to the NPC anchor is
+justified by those two different coordinate owners.
+
+`BT.Player.InteractAgent` acknowledges dispatch and waits only 350 ms; it
+does not prove arrival or dialogue completion. The following passage check
+could therefore cancel the NPC approach. This is a source-confirmed
+sequencing risk consistent with the screenshot, not an observed packet trace.
+Opening/ending Calhaan interactions now resolve the model near its coarse
+anchor, move directly to the NPC's live coordinates with tolerance 100,
+verify actual distance at most 150, explicitly target and interact, and wait
+three seconds before checking the effect. Diagnostics distinguish NPC and
+player positions and report their separation. The per-instance agent ID is
+resolved each attempt; inspector ID 17 is not hard-coded.
+
+The opening passage walk reads the authored Through Wall prefix through the
+first gate anchor from the existing JSON recipe rather than duplicating route
+coordinates in the widget. Failure to reach Calhaan or pass the gate remains
+bounded by local talk retries. No quest-accept/dialog ID was guessed.
+
+Regressions start at the reported player/NPC coordinates, require approach
+and target selection before interaction, require three seconds before gate
+movement, and reject a simulated successful move when the player never
+actually reaches talking distance. The suite contains 28 cases; strict typing,
+formatting, focused lint and whitespace checks are reported with the change.
+Live opening conversation and passage still require another in-client run.
+
+## Calhaan native interaction approach restored, 2026-11-30
+
+Status: current implementation; live validation pending.
+The user reports circling Calhaan after the explicit coordinate approach.
+Comparison confirms that the committed `81af8639` BT used
+`TargetAndInteract(target_distance=700)` followed by its one-second recipe
+wait. Its owning helper targets first and sends a player interaction; it does
+not add a coordinate movement or a special HeroAI suspension.
+
+The earlier consolidation changed that sequence, and the subsequent 100-unit
+coordinate approach introduced another movement owner beside the NPC click.
+The offline move fixture could teleport to an NPC position, so the previous
+proximity tests did not establish that walking into a living NPC's collision
+area would work in-client. The exact cause of the observed circling is not
+claimed proven by those fixtures.
+
+Removed the separate Move-to-Calhaan and its strict 150-unit pre-interaction
+requirement. The runner now resolves and targets Calhaan, sends the existing
+NPC interaction, passively waits for the game-owned approach, then waits
+three seconds before the existing passage/ending check. Matching leggau's
+`Msn_TalkToNpcOnce`, the passive wait accepts 180-unit talking distance or a
+stationary interaction within 400 units for three seconds. It fails after a
+bounded wait if still distant. No coordinate corrections, runtime agent ID,
+new dialogue ID, new core wrapper, or guessed quest acceptance is added.
+The named-NPC resolution and verified gate-passage retries are retained;
+this restores the native-interaction-first behavior, not every detail of the
+original nearest-NPC implementation or leggau's distant unsticking fallback.
+
+New regressions assert that NPC interaction is sent from the screenshot's
+starting position before any coordinate movement, that a settled interaction
+278 units away does not cause coordinate chasing, that a distant unresolved
+interaction retries without a gate walk, and that the existing wait precedes
+gate movement. The suite has 29 tests. Strict type, format, focused lint,
+syntax and whitespace results are reported with this correction. Another
+in-client GNW start is needed to confirm the circling has stopped.
+
+## GNW Wreckage anchor regression correction, 2026-11-30
+
+The user's screenshot shows the Crest collection waiting after West Patrol,
+with the player at (-10656, 6119). Consolidation changed that route's endpoint
+from the previously working (-11310, 6711) to the recorded AU3 route endpoint
+(-10768, 6205). The latter is about 790 units from the reference Crest Wreckage
+(-11343, 6726), outside the widget's 700-unit gadget search. The builder still
+used the route endpoint as its search anchor. AU3 separates its route endpoint
+from `g_a_MsnGwPieces` and walks/interacts at the latter. The BT integration
+missed that boundary; the offline route-build test did not execute collection
+from the newly shortened route endpoint.
+
+ArmorStop now owns the explicit source Wreckage anchor separately from its
+route name and item model. The builder uses those four source anchors for
+Crest, Cuisse, Greaves and Pauldron. The existing gadget interaction helper
+retains final-approach ownership; no expanded global search, guessed model,
+NPC coordinate chasing or unrelated route rollback was introduced. Collection
+status now logs both the Wreckage search anchor and player position.
+
+A regression constructs the actual GNW planner, executes each of its four
+armor collection nodes with the real recorded route and Wreckage anchors,
+and checks that the correct source anchor is passed to gadget interaction
+and the distinct inventory model is verified. The Crest case reproduces the
+reported player position and explicitly checks the old endpoint/anchor gap
+exceeds 700. The suite has 30 tests; strict typing, formatting, focused lint
+and whitespace results are reported with the correction. Actual post-fix
+Wreckage interaction and bonus completion still require live validation.
+
+## GNW North Patrol bridge route correction, 2026-11-30
+
+The user's live screenshot is at North Patrol, after successful Crest/Cuisse
+collection and the new Hold before brawl leg. The log puts the party around
+(-5338, 8830), under a bridge. The post-cinematic retreat helper has not run
+at this point; its plane-14 fallback is not evidence about this different
+patrol crossing.
+
+Consolidation replaced the working East/North Patrol coordinates with AU3
+recorded waypoints and inserted a hold leg ending near (-5213, 9131). A
+recorded 2D waypoint on or near a raised crossing is not interchangeable with
+a ground-level destination in our BT movement helper. The screenshot is live
+evidence that the substituted route does not work for this runtime. No
+particular movement plane for this patrol crossing has been established.
+
+Restored East Patrol and North Patrol coordinates exactly from the committed
+`81af8639` BT recipe, which the user reports worked last week. Removed the
+added hold route and its HM brawl-wait branch/helper. The known working East
+Patrol already takes a different approach through the area before returning
+to the Cuisse pickup. Separate Wreckage anchors, pickup verification, Calhaan
+native interaction, replay mode and other mission mechanics remain intact.
+The retreat bridge routine is not changed by this patrol correction.
+
+Verification compares both restored waypoint arrays with the committed
+baseline, parses the recipe, builds the actual GNW planner through the existing
+offline regressions, and checks strict types, formatting, focused lint and
+whitespace. Ground/bridge layer traversal still needs an in-client run; the
+offline bindings do not simulate terrain collision or movement planes.
+This correction supersedes the earlier brawl-hold/patrol-route port described
+in the consolidation section.
+
+## Guardian Settings and optional consumables, 2026-11-30
+
+**Status:** Implemented and verified offline; injected UI and consumption
+still require client validation. Owner: the Guardian widget. No native,
+shared-memory, core-library, or mission-route changes belong to this change.
+
+The main window now keeps mission selection, the current core mode summary,
+run controls, progress and history. Settings opens a separate window with
+Core Settings and Cons tabs. Core Settings contains Hard Mode, multibox,
+rerunning completed missions, failure retries, attempt timeout and solo hero
+configuration. Existing Run and Missions keys retain their Settings account
+owner and defaults. The open/closed window state is session-local. The window
+can render while the main window is collapsed; settings are locked during an
+active queue. Rendering only edits configuration or requests controller actions.
+
+Cons adds four saved booleans under the Cons section of the same account
+settings document: use_consets, use_compass, use_rations, allow_single_use.
+All default false. Consets means Essence of Celerity, Grail of Might and Armor
+of Salvation together, using the existing consumable_specs("conset") effect
+names and BT.Items.UseConsumable effect/inventory checks. The entry pass runs
+after the recipe's explorable/map-load checks. A named AddServiceTree service
+maintains missing conset effects on a ten-second check interval during normal
+route steps, with one-second item aftercasts. It is not registered for recovery
+or when consets are disabled. Interactions, held bundles, loading, dead player,
+cinematics, GNW scouting and retreat suppress upkeep; stop/verification disable
+it as well. Missing items are optional and skipped by the existing helper.
+
+Verified model ownership is enums_src/Model_enums.py: Bird's Eye Compass
+38614, Stalker's Ration 38613, infinite Compass 38616 and infinite Ration 38615.
+No effect-ID mapping for these four items was established in current owning
+source. They are therefore attempted once per mission entry, including a new
+retry, with an explicit per-attempt guard against behavior-tree reset/reentry.
+Infinite inventory items are preferred. Finite items require allow_single_use
+as well as their individual item toggle. There is no guessed effect duration,
+cooldown or repeated mid-mission renewal. Dispatch is an attempt, not runtime
+proof of an applied effect; an unavailable infinite item is not automatically
+followed by spending a finite item. Use this setting with that limit in mind.
+
+These controls use only the running leader's inventory. The existing generic
+ConsumableService also dispatches PCon commands to party accounts, so it is
+not used here: broadcasting a party-wide conset from every follower would
+spend redundant items. Local item helpers remain the consumption owner; the
+widget owns selection and scheduling, and does not introduce another shared
+consumable protocol. Followers' independently configured consumable automation
+is outside this widget's ownership.
+
+The offline suite now has 38 cases. New checks execute the actual
+UseConsumable node, current model constants and conset specs against simulated
+native bindings: saved options/defaults, infinite preference, finite opt-in,
+once-per-entry after node restart, fresh-attempt reset, active-effect checks,
+upkeep suspension and renewal, per-attempt service registration, entry-pass
+placement, and balanced ImGui scopes with the main window collapsed. The
+existing 30 mission regressions remain passing. Strict Pyright, Black,
+focused Ruff and whitespace checks accompany this change. No live client was
+controlled: visual layout, actual effects, inventory consumption and follower
+behavior remain in-client checks. The existing documentation map still links
+this record; there are no new or moved documentation paths to index.
+
+## Fort Ranik Release Lever client hang, 2026-11-30
+
+Status: native deadlock identified from the retained frozen process; focused
+native binding repair built and verified offline, then deployed after all
+clients closed. Fresh injection and client validation remain pending. The mission recipe and Guardian pickup code were not changed.
+
+The repeated freeze occurs during step 16/34, collecting Release Lever.
+The console verifies objective 265 was complete, so the previous part was
+successfully handed in. At 12:35:54 the gadget helper finds gadget 1782 at
+(4460, 14979); this is the last visible message, not the actual blocked frame.
+The captured leader PID 30032 is waiting inside PyItemData::RequestName while
+holding the Python GIL and waiting for the game-thread queue critical section.
+The game thread owns that section and waits for the GIL. Matching age-2 native
+symbols and the lock's owner field identify this lock inversion.
+
+The native RequestName binding now releases the GIL during its native-only
+method. A controlled old-binding test reaches its bounded timeout; the fixed
+binding passes, including ten repeated runs. The Win32 DLL builds and its PDB
+identity matches. The earlier AddressSanitizer name-lifetime checks pass too.
+Details, provenance, dump location and deployment status are recorded in
+D:\GWBOTS\Py4GWNative\Py4GW_Reforged_Native\docs\item-name-lifetime-fix.md.
+Its candidate artifacts are .artifacts/item-name-gil-fix-20261130/ in that native
+checkout. The matching candidate DLL/PDB was copied into this runtime
+checkout after verifying zero Gw processes, with prior files backed up and
+post-copy hashes checked. No client was launched; fresh injection and live
+validation must revisit this exact second catapult. Offline Guardian
+mission tests do not exercise this native lock interaction.
+
+## Surmia empty-autopath failure, 2026-12-01
+
+The user reports a successful Fort Ranik run after deployment of the native
+item-name GIL repair. This is user-reported live mission success, not an
+automated verification of every difficulty or mission option.
+
+The next screenshot identifies Ruins of Surmia, step 4/28, Path 1, despite
+the preceding discussion being about Nolani. At 15:37:48 ClearEnemiesInArea
+reports zero enemies around (-3241, -1427). The subsequent Move requests an
+autopath to that same point, receives zero points and fails with
+autopath_failed. Guardian then resigns/retries through its existing recovery.
+The screenshot is evidence of path generation failure after combat, rather
+than an uncleared enemy or another native client hang. It does not establish
+whether the destination is geometrically reachable from the post-fight spot.
+
+The widget already follows GNW and Fort saved route points through Move's
+path_points_override. Its custom combat-route builder left Surmia using
+autopath for both approach and post-clear repositioning. Surmia now opts into
+the existing direct route mode too. All recipe coordinates, per-waypoint
+combat clearing, nearby-enemy pause gates, local movement handling and the
+60-second movement budget remain intact. No core movement/navmesh changes,
+waypoint skips, AU3 route replacement or Nolani changes were made.
+
+An offline regression builds the actual Surmia planner with a movement boundary
+that fails any autopath request, executes Path 1, and verifies the reported
+coordinate is retained, the full route order is preserved and movement stays
+bounded with combat pauses. All 39 offline tests pass. Strict typing,
+formatting, focused lint and whitespace checks accompany the change. These
+checks do not simulate game collision, raised crossings, closed gates or
+native path following. The exact Surmia section needs a live rerun; its later
+bonus/escort mechanics and Nolani remain pending mission-specific review.
+
+## Surmia ending interrupts remaining recipe steps, 2026-12-01
+
+The user reports a successful Surmia run except that steps 26 onward appeared
+to continue after mission completion. The screenshot confirms the lever step
+25 completed and Path 8 (26/28) began on map 30, then the user stopped it.
+It does not itself show the destination transition or later steps executing.
+The authored final route remains necessary if the mission has not yet ended.
+
+Unlike Fort's guarded segments, Surmia's route and interactions previously
+continued unconditionally. Guardian now wraps every Surmia step after entry
+in a reactive destination-outpost check, including its START/DONE logging.
+When Nolani Academy outpost (32) loads, the currently running recipe step is
+interrupted and subsequent mission actions/map waits are skipped. The guard
+requires ready map/player/party state, outpost type and the exact destination;
+map ID alone or returning to Surmia outpost does not qualify. Setup and entry
+remain outside the guard so starting in Nolani cannot skip the mission.
+
+Surmia now also uses the existing cinematic pause/resume accounting used for
+GNW/Fort: no route ticks during playback, and playback is excluded from the
+attempt budget. GNW-specific scouting and escape effects remain GNW-only.
+Final step 28 intentionally still verifies mission and bonus credit for every
+participant at the destination before advancing or reporting success. Path 8
+and all recipe coordinates are retained for runs that still require them.
+
+Four additional offline cases cover interruption of an already-running last
+route, skipped final map-wait logging, exact destination/type checks, required
+reward verification, entry ordering, and cinematic pause/budget handling.
+All 43 offline cases pass, with strict typing, formatting, focused lint and
+whitespace checks. The injected end-of-mission transition remains a live
+verification item. No DLL or native source change is needed for this correction.
+
+## Nolani Academy bounded mission mechanics, 2026-12-01
+
+**Status:** Implemented and verified offline; live mission validation pending.
+Owner: Guardian BT, with route metadata in the existing Nolani recipe and a
+Watchman Pramas display-name entry in the existing modular target registry.
+No native/DLL or unrelated mission-route coordinates were changed.
+
+The user's screenshot shows failure after 0.6 seconds at step 5/18, the generic
+NPC interaction after Path 1, near (10747, 1753), with Watchman Pramas visible.
+The screenshot establishes that the generic interaction failed; it does not
+establish which targeting/movement primitive returned failure. The original
+recipe selected the nearest NPC and nearest ground item, without identity,
+spawn polling or confirmation of a held bonus bundle.
+
+Gameplay provenance: [Watchman Pramas](https://wiki.guildwars.com/wiki/Watchman_Pramas),
+[Tome of the Fallen](https://wiki.guildwars.com/wiki/Tome_of_the_Fallen), and the
+[Nolani walkthrough](https://wiki.guildwars.com/wiki/Nolani_Academy) reviewed on
+2026-12-01 describe Pramas dropping the tome, its return to the pedestal, then
+speaking to the Old Ascalon Spirit and staying nearby until bonus completion.
+The legacy FSM at D:\GWBOTS\PyReforged\Py4GW_Reforged\Widgets\Automation\Bots\Missions\Legendary Guardian.py
+supplies parity evidence for Path 3 ending on the first cinematic, followed by
+Path 4. It does not supply authoritative current native IDs. Its five route
+coordinate lists match the retained recipe; they were not replaced.
+
+Implemented sequence:
+
+- Seek Watchman Pramas by exact normalized name near the existing Path 1 end.
+  Poll target availability once per second; allow three bounded talk attempts.
+  Use the existing native InteractAgent helper for approach, passively wait for
+  proximity, and require a named Tome drop before proceeding. No coordinate
+  chasing, guessed NPC/model ID, arbitrary dialog ID or nearest-NPC fallback.
+- Identify Tome of the Fallen by normalized item name, source area and eligible
+  owner. Use its observed model with PickupGroundItemByModelID, then verify a
+  held bundle and remember its provenance. Foreign/unrelated drops and an
+  unidentified pre-existing held bundle are rejected. The pickup has three
+  bounded attempts; disappearance alone is insufficient proof.
+- Suspend leader looting during the bundle sequence and restore the exact prior
+  setting on verified bonus completion, cancellation or failure. Conset upkeep
+  already skips held bundles. No remote loot/consumable command was added.
+- Identify the Tome Pedestal at the retained source anchor, require the verified
+  held tome, interact and wait for both release of the bundle and appearance of
+  Old Ascalon Spirit. The existing registry's encoded target names are reused
+  for the pedestal/spirit, with exact decoded-name fallback.
+- Speak to the spirit and stay there until fresh completion evidence: exactly
+  one objective changes to complete after the delivery snapshot, or the local
+  bonus bit changes from false to true. Log the observed objective delta. This
+  is phase-specific inferred objective identity, not a verified hardcoded
+  Nolani objective ID. Ambiguous/missing objective evidence does not satisfy a
+  replay merely because historical credit exists; three dialogue attempts are
+  bounded. Final all-participant mission/bonus verification is still required.
+- Follow authored points directly through the existing combat route helper.
+  Keep bounded movement and nearby-enemy combat pauses. Interrupt Path 3 when
+  its rendezvous cinematic is observed, then require that handoff before Path
+  4. Remove the redundant same-map-ID wait, which could pass before the scene.
+- Pause updates during Nolani cinematics using existing time-budget accounting.
+  During Paths 4/5 identify Prince Rurik, prioritize clearing nearby enemies,
+  hold if he is lagging, and bound missing/lagging waits to 45 active seconds.
+  Detect his death and fail through the existing attempt recovery. This is
+  escort/defense scheduling, not automatic healing or proof of HM survivability.
+- Reuse the Surmia destination guard for all post-entry Nolani steps: a ready
+  destination outpost interrupts the active action and skips leftover steps.
+  Startup remains outside it; reward verification remains outside the shortcut.
+
+Recipe names now identify the custom mission mechanics. One redundant map-wait
+step was removed, so the widget displays 17 steps including final verification.
+The plain modular runner does not acquire Guardian's custom semantics merely
+from these descriptive names; this record describes Guardian BT execution.
+The registry also needed explicit flat/nested tuple casts to pass strict typing;
+its runtime normalization/coercion behavior is preserved. Formatting there was
+scoped to the touched normalizer to preserve the existing registry layout.
+
+Verification: 58 offline tests pass, including the previous 43 regressions and
+15 Nolani cases covering exact/encoded target matching, native-owned NPC
+approach, item ownership/identity, missing targets, held-bundle proof, delivery,
+current-run vs historical credit, loot-state restoration, Rurik wait/death/
+defense, actual cinematic flagging, bounded handoff waits, guarded ending and
+planner wiring. Tests execute the actual Guardian/BehaviorTree nodes against
+simulated injected helpers. Strict Pyright reports zero errors/warnings across
+the changed Python; Black, focused Ruff and whitespace checks accompany the
+change. JSON parsing and route-coordinate comparison with the committed recipe
+also verify the data edit. There are no new documentation paths to index.
+
+Runtime limits: the screenshot provides an English client, and Pramas, Rurik
+and the tome currently depend on decoded English names because verified IDs or
+encoded names for those targets were not found. The old pedestal/spirit
+encoded definitions are source provenance, not live proof in this client.
+The rendezvous gate requires observing its cinematic; missing it fails boundedly
+rather than inferring a phase transition from map ID 32. Live dialogue timing,
+objective deltas, physical gate traversal and Rurik survival still need a run.

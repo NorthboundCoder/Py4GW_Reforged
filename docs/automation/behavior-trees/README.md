@@ -10,9 +10,26 @@ agent-workflow research documents.
   requirements, the current modular source review, initial nine-mission
   scope, the initial four-Prophecies implementation, runtime failure evidence,
   corrections and offline verification. Live mission verification is pending.
-  GNW has a user-reported successful run; Fort Ranik's targeted interactions,
-  objective checks and cinematic handling are corrected offline and await
-  live validation. Surmia and Nolani still require their mission-specific review.
+  GNW has a user-reported successful run. The 2026-11-30 consolidation adds
+  reference-derived GNW retreat/gate/bonus recovery and Fort escort, artillery,
+  bundle and boss handling, with offline regressions under `tests/automation/`.
+  The saved `Replay completed missions (testing)` option allows GNW testing
+  after rewards have already been earned, independently of failure retries.
+  Guardian's Settings window groups those controls under Core Settings and
+  opt-in leader-inventory consets, Compass and Rations under Cons. Exploration
+  items are attempted once per mission entry; infinite versions are preferred.
+  The repeated Fort Release Lever client hang is attributed to a native
+  item-name GIL/queue deadlock; its focused DLL repair is deployed and awaits
+  fresh injection and client validation. The route is unchanged by that repair.
+  Remaining mission edge cases await live checks. The user reports Fort Ranik success
+  after the native repair. Surmia's 2026-12-01 Path 1 empty-autopath failure is
+  addressed by following its existing route points directly. The user reports
+  mission success; its ending now pauses for cinematics and interrupts remaining
+  recipe actions at the destination while retaining reward verification.
+  The ending correction and remaining mission edge cases await live checks.
+  Nolani now has bounded named Pramas/tome/pedestal/spirit handling, fresh bonus
+  evidence, direct routes, a cinematic handoff, Rurik escort guards and a guarded
+  ending. Its 58-case offline suite passes; live Nolani verification is pending.
 - `bottingtree-and-bt-routines-guide.md` describes the current relationship
   between `BehaviorTree`, `RoutinesBT`, `BottingTree`, and `ApoSource` wrappers.
   It also records the additive Totem Axe farmer port, startup and end-of-run

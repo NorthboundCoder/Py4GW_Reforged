@@ -282,3 +282,6 @@ Py4GW.dll
 # Local Ghidra RE scratch (analysis project, redirected settings, symbol dumps).
 # Machine-generated and large; regenerate with _ghidra/scripts, never commit.
 /_ghidra/
+
+# Local native debug symbols; keep matching PDBs on disk, outside Git.
+*.pdb
